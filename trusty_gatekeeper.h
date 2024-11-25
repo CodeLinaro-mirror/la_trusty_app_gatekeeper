@@ -17,23 +17,26 @@
 #ifndef TRUSTY_GATEKEEPER_H_
 #define TRUSTY_GATEKEEPER_H_
 
-#include <trusty_std.h>
 #include <stdio.h>
 
 #include <gatekeeper/gatekeeper.h>
 
-#define LOG_TAG "trusty_gatekeeper"
-#define TLOGE(fmt, ...) \
-    fprintf(stderr, "%s: %d: " fmt, LOG_TAG, __LINE__,  ## __VA_ARGS__)
-
-#if LOCAL_TRACE
-#define TLOGI(fmt, ...) \
-    fprintf(stderr, "%s: %d: " fmt, LOG_TAG, __LINE__,  ## __VA_ARGS__)
-#else
-#define TLOGI(fmt, ...)
-#endif
+#define TLOG_TAG "trusty_gatekeeper"
+#include <trusty_log.h>
 
 namespace gatekeeper {
+
+template <typename T>
+struct FreeDeleter {
+    inline void operator()(T* p) const {
+        free(p);
+    }
+};
+
+struct __attribute__((packed)) mem_failure_record_t {
+    struct failure_record_t failure_record;
+    uint32_t uid;
+};
 
 class TrustyGateKeeper : public GateKeeper {
 public:
@@ -41,27 +44,44 @@ public:
 
     long OpenSession();
     void CloseSession();
+
 protected:
     // See gatekeeper/gatekeeper.h for documentation
 
-    virtual bool GetAuthTokenKey(const uint8_t **auth_token_key, size_t *length) const;
+    virtual bool GetAuthTokenKey(const uint8_t** auth_token_key,
+                                 uint32_t* length) const;
 
-    virtual void GetPasswordKey(const uint8_t **password_key, size_t *length);
+    virtual void GetPasswordKey(const uint8_t** password_key, uint32_t* length);
 
-    virtual void ComputePasswordSignature(uint8_t *signature, size_t signature_length,
-            const uint8_t *key, size_t key_length, const uint8_t *password,
-            size_t password_length, salt_t salt) const;
+    virtual void ComputePasswordSignature(uint8_t* signature,
+                                          uint32_t signature_length,
+                                          const uint8_t* key,
+                                          uint32_t key_length,
+                                          const uint8_t* password,
+                                          uint32_t password_length,
+                                          salt_t salt) const;
 
-    virtual void GetRandom(void *random, size_t requested_size) const;
-    virtual void ComputeSignature(uint8_t *signature, size_t signature_length,
-            const uint8_t *key, size_t key_length, const uint8_t *message,
-            const size_t length) const;
+    virtual void GetRandom(void* random, uint32_t requested_size) const;
+    virtual void ComputeSignature(uint8_t* signature,
+                                  uint32_t signature_length,
+                                  const uint8_t* key,
+                                  uint32_t key_length,
+                                  const uint8_t* message,
+                                  const uint32_t length) const;
     virtual uint64_t GetMillisecondsSinceBoot() const;
 
-    virtual bool GetFailureRecord(uint32_t uid, secure_id_t user_id, failure_record_t *record,
-            bool secure);
-    virtual bool WriteFailureRecord(uint32_t uid, failure_record_t *record, bool secure);
-    virtual bool ClearFailureRecord(uint32_t uid, secure_id_t user_id, bool secure);
+    virtual bool GetFailureRecord(uint32_t uid,
+                                  secure_id_t user_id,
+                                  failure_record_t* record,
+                                  bool secure);
+    virtual bool WriteFailureRecord(uint32_t uid,
+                                    failure_record_t* record,
+                                    bool secure);
+    virtual bool ClearFailureRecord(uint32_t uid,
+                                    secure_id_t user_id,
+                                    bool secure);
+    virtual gatekeeper_error_t RemoveUser(uint32_t uid);
+    virtual gatekeeper_error_t RemoveAllUsers();
 
     virtual bool IsHardwareBacked() const;
 
@@ -70,24 +90,29 @@ private:
     bool ShouldReseedRng();
     bool ReseedRng();
 
-    long DeriveMasterKey();
-    void ClearMasterKey();
+    long DerivePasswordKey();
+    void ClearPasswordKey();
 
     void InitMemoryRecords();
-    bool GetMemoryRecord(secure_id_t user_id, failure_record_t *record);
-    bool WriteMemoryRecord(failure_record_t *record);
-    bool GetSecureFailureRecord(uint32_t uid, secure_id_t user_id,
-            failure_record_t *record);
-    bool WriteSecureFailureRecord(uint32_t uid, failure_record_t *record);
+    bool GetMemoryRecord(uint32_t uid, secure_id_t user_id, failure_record_t* record);
+    bool WriteMemoryRecord(uint32_t uid, failure_record_t* record);
+    bool GetSecureFailureRecord(uint32_t uid,
+                                secure_id_t user_id,
+                                failure_record_t* record);
+    bool WriteSecureFailureRecord(uint32_t uid, failure_record_t* record);
 
-    UniquePtr<uint8_t[]> master_key_;
+    UniquePtr<uint8_t[]> password_key_;
     bool rng_initialized_;
     int calls_since_reseed_;
 
     int num_mem_records_;
-    UniquePtr<failure_record_t[]> mem_records_;
+    UniquePtr<mem_failure_record_t[]> mem_records_;
+
+    mutable UniquePtr<uint8_t, FreeDeleter<uint8_t>>
+            cached_auth_token_key_;
+    mutable size_t cached_auth_token_key_len_;
 };
 
-}
+}  // namespace gatekeeper
 
-#endif // TRUSTY_GATEKEEPER_H_
+#endif  // TRUSTY_GATEKEEPER_H_
