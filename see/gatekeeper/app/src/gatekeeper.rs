@@ -16,6 +16,7 @@
 
 //! This module implements the IGatekeeper service with Trusted HAL
 
+use crate::hwcrypto_auth::HwCryptoAuthKey;
 use alloc::rc::Rc;
 use android_hardware_gatekeeper::aidl::android::hardware::gatekeeper::{
     GatekeeperEnrollResponse::GatekeeperEnrollResponse,
@@ -46,11 +47,11 @@ use tipc::{service_dispatcher, wrap_service, Manager, PortCfg, TipcError};
 
 const IGATEKEEPER_PORT: &str = "android.hardware.gatekeeper.IGatekeeper/default";
 
-pub struct NoOpStdClock;
+struct TrustyMonotonicClock;
 
-impl traits::MonotonicClock for NoOpStdClock {
+impl traits::MonotonicClock for TrustyMonotonicClock {
     fn now(&self) -> gk_wire::MillisecondsSinceEpoch {
-        unimplemented!("NoOpStdClock::now is not implemented for Gatekeeper HAL")
+        gk_wire::MillisecondsSinceEpoch(trusty_clock::now().into())
     }
 }
 
@@ -273,11 +274,11 @@ pub fn main_loop() -> Result<(), TipcError> {
     info!("Starting GateKeeper with Trusted HAL TA!");
     let implementation = traits::Implementation {
         rng: Box::new(gk_boringssl::Rng),
-        clock: Box::new(NoOpStdClock),
+        clock: Box::new(TrustyMonotonicClock),
         compare: Box::new(gk_boringssl::ConstEq),
         hmac: Box::new(gk_boringssl::HmacSha256),
         password: Box::new(NoOpNonsecurePasswordKey),
-        auth_key: Box::new(traits::ExplicitAuthKey::new(Box::new(gk_boringssl::HmacSha256))),
+        auth_key: Box::new(HwCryptoAuthKey::new().expect("HwCryptoAuthKey initialization failed")),
         failures: Box::new(NoOpStdFilesystem),
         shared_secret: None,
     };
