@@ -28,12 +28,12 @@ use crate::gatekeeper::main_loop;
 fn log_formatter(record: &log::Record) -> String {
     let line = record.line().unwrap_or(0);
     let file = record.file().unwrap_or("unknown file");
-    format!("{}: gk-in-vm:{}:{} {}\n", record.level(), file, line, record.args())
+    format!("{}: gatekeeper-in-vm: {}:{} {}\n", record.level(), file, line, record.args())
 }
 
 fn main() {
     let config = trusty_log::TrustyLoggerConfig::default()
-        .with_min_level(trusty_log::get_debug_level!())
+        .with_min_level(log::Level::Debug)
         .format(&log_formatter);
 
     trusty_log::init_with_config(config);
