@@ -29,8 +29,9 @@ pub(crate) struct HwCryptoAuthKey {
 
 impl HwCryptoAuthKey {
     /// Creates a new `HwCryptoAuthKey` instance.
-    pub(crate) fn new(hw_crypto_key: HwCryptoKey) -> Self {
-        Self { inner: hw_crypto_key.into() }
+    pub(crate) fn new(hw_crypto_key: HwCryptoKey) -> GkResult<Self> {
+        let inner = HwCryptoHmac::new(hw_crypto_key).context("HwCryptoHmac::new failed")?;
+        Ok(Self { inner })
     }
 }
 

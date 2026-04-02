@@ -241,7 +241,7 @@ fn new_gatekeeper_ta(hw_crypto_key: HwCryptoKey, session: Session) -> GkResult<G
         compare: Box::new(gk_boringssl::ConstEq),
         hmac: Box::new(gk_boringssl::HmacSha256),
         password: Box::new(VmPasswordKeyRetrieval::new(session.clone())),
-        auth_key: Box::new(HwCryptoAuthKey::new(hw_crypto_key)),
+        auth_key: Box::new(HwCryptoAuthKey::new(hw_crypto_key)?),
         failures: Box::new(VmSecureFilesystem::new(session)),
         shared_secret: None,
     };
