@@ -20,7 +20,7 @@
 use crate::common::{Context, GkResult};
 use hwcrypto_thal::{HwCryptoKey, IHwCryptoKey};
 use log::debug;
-use secure_storage_aidl_wrapper::{Availability, Filesystem, ISecureStorage, Integrity, Session};
+use secure_storage_aidl_wrapper::{Availability, Filesystem, Integrity, Session};
 use service_manager::wait_for_interface;
 
 const HW_CRYPTO_KEY_SERVICE_NAME: &str =
@@ -39,8 +39,17 @@ pub(crate) fn new_hw_crypto_key() -> GkResult<HwCryptoKey> {
 /// Creates a new transactional session.
 pub(crate) fn new_early_persistent_fs_session() -> GkResult<Session> {
     debug!("connecting to {SECURE_STORAGE_SERVICE_NAME}");
-    let storage = wait_for_interface::<dyn ISecureStorage>(SECURE_STORAGE_SERVICE_NAME)
-        .context("connect to ISecureStorage service")?;
+
+    #[cfg(feature = "use_in_memory_storage_mock")]
+    let storage = secure_storage_mock::SecureStorageMock::default().to_binder();
+
+    #[cfg(not(feature = "use_in_memory_storage_mock"))]
+    let storage = {
+        use android_hardware_security_see_storage::aidl::android::hardware::security::see::storage::ISecureStorage::ISecureStorage;
+        wait_for_interface::<dyn ISecureStorage>(SECURE_STORAGE_SERVICE_NAME)
+            .context("connect to ISecureStorage")?
+    };
+
     const EARLY_ACCESS_PERSISTENT_FS: Filesystem = Filesystem {
         integrity: Integrity::TAMPER_DETECT,
         availability: Availability::BEFORE_USERDATA,

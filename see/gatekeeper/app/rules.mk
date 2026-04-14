@@ -43,4 +43,12 @@ MODULE_LIBRARY_DEPS += \
 	trusty/user/base/lib/trusty-log \
 	trusty/user/base/lib/trusty-std
 
+ifeq (true,$(call TOBOOL,$(WITH_IN_MEMORY_STORAGE_MOCK)))
+MODULE_RUSTFLAGS += \
+	--cfg 'feature="use_in_memory_storage_mock"'
+
+MODULE_LIBRARY_DEPS += \
+	trusty/user/base/lib/secure-storage-mock-rust
+endif
+
 include make/trusted_app.mk
