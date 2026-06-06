@@ -1,0 +1,55 @@
+# Copyright (C) 2025 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+LOCAL_DIR := $(GET_LOCAL_DIR)
+
+MODULE := $(LOCAL_DIR)
+
+MANIFEST := $(LOCAL_DIR)/manifest.json
+
+MODULE_SRCS += \
+	$(LOCAL_DIR)/src/main.rs \
+
+MODULE_RUST_EDITION := 2021
+MODULE_CRATE_NAME := gatekeeper_with_thal
+
+MODULE_LIBRARY_DEPS += \
+	$(call FIND_CRATE,fragile) \
+	$(call FIND_CRATE,log) \
+	frameworks/native/libs/binder/trusty/rust/rpcbinder \
+	hardware/interfaces/security/keymint/aidl \
+	hardware/interfaces/security/secureclock/aidl \
+	system/gatekeeper/rust/boringssl \
+	system/gatekeeper/rust/ta \
+	system/gatekeeper/rust/wire \
+	system/security/hals/wire \
+	trusty/user/app/keymint/see/keymint/libs/lib-hwcrypto-thal \
+	trusty/user/app/keymint/see/keymint/libs/lib-trusty-clock \
+	trusty/user/base/interface/gatekeeper/aidl \
+	trusty/user/base/lib/bssl-crypto-rust \
+	trusty/user/base/lib/secure-storage-aidl-wrapper-rust \
+	trusty/user/base/lib/service_manager/client \
+	trusty/user/base/lib/tipc/rust \
+	trusty/user/base/lib/trusty-log \
+	trusty/user/base/lib/trusty-std
+
+ifeq (true,$(call TOBOOL,$(WITH_IN_MEMORY_STORAGE_MOCK)))
+MODULE_RUSTFLAGS += \
+	--cfg 'feature="use_in_memory_storage_mock"'
+
+MODULE_LIBRARY_DEPS += \
+	trusty/user/base/lib/secure-storage-mock-rust
+endif
+
+include make/trusted_app.mk
